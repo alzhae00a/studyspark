@@ -19,6 +19,7 @@ import json
 import os
 import random
 import re
+import time
 
 import requests
 
@@ -103,25 +104,65 @@ def _call_anthropic(prompt):
     return "".join(b.get("text", "") for b in r.json()["content"])
 
 
-# OpenAI-compatible providers: name -> (base URL env, default base URL, key env, default model)
+# OpenAI-compatible providers: name -> (base URL env, default base URL, key env, models to try in order)
 COMPATIBLE = {
-    "openai": ("OPENAI_BASE_URL", "https://api.openai.com/v1", "OPENAI_API_KEY", "gpt-4o-mini"),
+    "openai": ("OPENAI_BASE_URL", "https://api.openai.com/v1", "OPENAI_API_KEY", ["gpt-4o-mini"]),
     "gemini": ("GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai",
-               "GEMINI_API_KEY", "gemini-flash-latest"),
-    "groq": ("GROQ_BASE_URL", "https://api.groq.com/openai/v1", "GROQ_API_KEY", "llama-3.3-70b-versatile"),
+               "GEMINI_API_KEY", ["gemini-flash-latest", "gemini-flash-lite-latest"]),
+    "groq": ("GROQ_BASE_URL", "https://api.groq.com/openai/v1", "GROQ_API_KEY",
+             ["openai/gpt-oss-120b", "llama-3.3-70b-versatile", "openai/gpt-oss-20b", "llama-3.1-8b-instant"]),
     "openrouter": ("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1", "OPENROUTER_API_KEY",
-                   "meta-llama/llama-3.3-70b-instruct:free"),
-    "ollama": ("OLLAMA_BASE_URL", "http://localhost:11434/v1", None, "qwen2.5:7b"),
+                   ["meta-llama/llama-3.3-70b-instruct:free", "openai/gpt-oss-20b:free"]),
+    "ollama": ("OLLAMA_BASE_URL", "http://localhost:11434/v1", None, ["qwen2.5:7b"]),
 }
+RETRY_STATUS = {429, 500, 502, 503, 504}   # busy / temporary errors: wait and retry
+SKIP_WORDS = ("whisper", "guard", "tts", "orpheus", "embed", "image", "audio", "vision", "moderation")
 
 
-def _model_for(provider, default):
-    # per-provider override (GEMINI_MODEL, GROQ_MODEL, ...) then the generic AI_MODEL
-    return os.environ.get(f"{provider.upper()}_MODEL") or os.environ.get("AI_MODEL") or default
+def _models_for(provider, defaults):
+    # per-provider override (GEMINI_MODEL, GROQ_MODEL, ...) or AI_MODEL goes first, then the built-in list
+    override = os.environ.get(f"{provider.upper()}_MODEL") or os.environ.get("AI_MODEL")
+    return ([override] if override else []) + [m for m in defaults if m != override]
+
+
+def _list_models(base, headers):
+    """Ask the provider which chat models this account can use (used when every known model is missing)."""
+    try:
+        r = requests.get(f"{base}/models", headers=headers, timeout=20)
+        ids = [m.get("id", "") for m in r.json().get("data", [])] if r.status_code == 200 else []
+    except (requests.RequestException, ValueError):
+        return []
+    return [i.split("/", 1)[1] if i.startswith("models/") else i
+            for i in ids if i and not any(w in i.lower() for w in SKIP_WORDS)]
+
+
+def _is_model_missing(r):
+    if r.status_code == 404:
+        return True
+    text = r.text.lower()
+    return r.status_code == 400 and ("model_not_found" in text or "decommissioned" in text or "does not exist" in text)
+
+
+def _post_chat(base, headers, model, prompt, want_json):
+    """One model: retries busy errors, drops JSON mode if unsupported. Returns the final response."""
+    body = {"model": model, "messages": [{"role": "user", "content": prompt}]}
+    if want_json:
+        body["response_format"] = {"type": "json_object"}
+    r = None
+    for attempt in range(3):
+        r = requests.post(f"{base}/chat/completions", headers=headers, json=body, timeout=240)
+        if r.status_code == 400 and "response_format" in body and not _is_model_missing(r):
+            body.pop("response_format")  # model doesn't support JSON mode; we still parse JSON from the text
+            continue
+        if r.status_code in RETRY_STATUS and attempt < 2:
+            time.sleep(2 * (attempt + 1))
+            continue
+        break
+    return r
 
 
 def _call_compatible(provider, prompt, want_json=True):
-    base_env, base_default, key_env, model_default = COMPATIBLE[provider]
+    base_env, base_default, key_env, defaults = COMPATIBLE[provider]
     base = os.environ.get(base_env, base_default).rstrip("/")
     headers = {"Content-Type": "application/json"}
     if key_env:
@@ -129,23 +170,32 @@ def _call_compatible(provider, prompt, want_json=True):
         if not key:
             raise AIError(f"{key_env} is not set")
         headers["Authorization"] = f"Bearer {key}"
-    body = {"model": _model_for(provider, model_default), "messages": [{"role": "user", "content": prompt}]}
-    if want_json:
-        body["response_format"] = {"type": "json_object"}
-    try:
-        r = requests.post(f"{base}/chat/completions", headers=headers, json=body, timeout=300)
-        if r.status_code == 400 and want_json:
-            # some models don't support JSON mode: retry without it (we still parse JSON from the text)
-            body.pop("response_format")
-            r = requests.post(f"{base}/chat/completions", headers=headers, json=body, timeout=300)
-    except requests.ConnectionError:
-        hint = " (is Ollama running? start it and run: ollama pull " + body["model"] + ")" if provider == "ollama" else ""
-        raise AIError(f"Can't reach {provider} at {base}{hint}")
-    if r.status_code != 200:
-        raise AIError(f"{provider} error {r.status_code}: {r.text[:300]}")
-    content = r.json()["choices"][0]["message"].get("content") or ""
-    # some reasoning models wrap their thinking in <think> tags
-    return re.sub(r"<think>.*?</think>", "", content, flags=re.S).strip()
+
+    tried, last_error = [], ""
+    candidates = _models_for(provider, defaults)
+    discovered, any_missing = False, False
+    while candidates:
+        model = candidates.pop(0)
+        if model in tried:
+            continue
+        tried.append(model)
+        try:
+            r = _post_chat(base, headers, model, prompt, want_json)
+        except requests.ConnectionError:
+            hint = f" (is Ollama running? run: ollama pull {model})" if provider == "ollama" else ""
+            raise AIError(f"Can't reach {provider} at {base}{hint}")
+        if r.status_code == 200:
+            content = r.json()["choices"][0]["message"].get("content") or ""
+            # some reasoning models wrap their thinking in <think> tags
+            return re.sub(r"<think>.*?</think>", "", content, flags=re.S).strip()
+        last_error = f"{provider} {model} error {r.status_code}: {r.text[:200]}"
+        if r.status_code in (401, 403) and not _is_model_missing(r):
+            break  # bad key: other models won't help
+        any_missing = any_missing or _is_model_missing(r)
+        if not candidates and not discovered and any_missing:
+            discovered = True
+            candidates = [m for m in _list_models(base, headers) if m not in tried][:3]
+    raise AIError(last_error or f"{provider}: no model available")
 
 
 def _mock(text, n_cards, n_q):
