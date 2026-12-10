@@ -10,11 +10,20 @@ from .i18n import translate
 load_dotenv()
 
 
+def database_url():
+    """SQLite locally; Postgres (e.g. Neon) when DATABASE_URL is set. Always uses the psycopg 3 driver."""
+    url = os.environ.get("DATABASE_URL", "").strip() or "sqlite:///studyspark.db"
+    for prefix in ("postgres://", "postgresql://", "postgresql+psycopg2://"):
+        if url.startswith(prefix):
+            url = "postgresql+psycopg://" + url[len(prefix):]
+    return url
+
+
 def create_app(test_config=None):
     app = Flask(__name__)
     app.config.update(
         SECRET_KEY=os.environ.get("SECRET_KEY", "dev-change-me"),
-        SQLALCHEMY_DATABASE_URI=os.environ.get("DATABASE_URL", "sqlite:///studyspark.db").replace("postgres://", "postgresql://", 1),
+        SQLALCHEMY_DATABASE_URI=database_url(),
         SQLALCHEMY_TRACK_MODIFICATIONS=False,
         MAX_CONTENT_LENGTH=20 * 1024 * 1024,  # 20 MB uploads
         # free cloud databases (Neon) sleep when idle: check connections before using them
