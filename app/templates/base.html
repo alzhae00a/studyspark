@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="{{ lang }}" dir="{{ dir }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{% block title %}{{ t('app_name') }}{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="manifest" href="{{ url_for('main.manifest') }}">
+  <meta name="theme-color" content="#6c4cf5">
+  <link rel="icon" href="{{ url_for('static', filename='icons/icon-192.png') }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/icon-192.png') }}">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+</head>
+<body>
+<header class="nav">
+  <a class="brand" href="{{ url_for('main.index') }}"><span class="spark">⚡</span>{{ t('app_name') }}</a>
+  <nav>
+    {% if current_user.is_authenticated %}
+      <a href="{{ url_for('main.dashboard') }}">{{ t('dashboard') }}</a>
+    {% endif %}
+    <a href="{{ url_for('main.explore') }}">{{ t('explore') }}</a>
+    <a href="{{ url_for('live.join_page') }}">🎮 {{ t('live') }}</a>
+    <a href="{{ url_for('main.leaderboard') }}">{{ t('leaderboard') }}</a>
+  </nav>
+  <div class="nav-right">
+    {% if current_user.is_authenticated %}
+      <span class="xp-pill" id="xp-pill">⭐ <b id="xp-total">{{ current_user.xp }}</b> XP</span>
+      <a class="btn small" href="{{ url_for('main.new_deck') }}">+ {{ t('new_deck') }}</a>
+      <a class="muted" href="{{ url_for('main.logout') }}">{{ t('logout') }}</a>
+    {% else %}
+      <a href="{{ url_for('main.login') }}">{{ t('login') }}</a>
+      <a class="btn small" href="{{ url_for('main.register') }}">{{ t('register') }}</a>
+    {% endif %}
+    <button class="btn ghost small" id="install-btn" hidden>{{ t('install_app') }}</button>
+    <a class="lang" href="{{ url_for('main.set_lang', code='en' if lang == 'ar' else 'ar') }}">{{ 'EN' if lang == 'ar' else 'ع' }}</a>
+  </div>
+</header>
+
+<main class="container">
+  {% with msgs = get_flashed_messages(with_categories=true) %}
+    {% for cat, m in msgs %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}
+  {% endwith %}
+  {% block content %}{% endblock %}
+</main>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

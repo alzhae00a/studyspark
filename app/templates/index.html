@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <h1>{{ t('tagline') }}</h1>
+  <p class="lead">{{ t('hero_sub') }}</p>
+  <a class="btn big" href="{{ url_for('main.register') }}">{{ t('get_started') }}</a>
+  <div class="hero-cards" aria-hidden="true">
+    <div class="mini-card tilt-l">🧠</div>
+    <div class="mini-card">📄 → 🃏</div>
+    <div class="mini-card tilt-r">🔥 7</div>
+  </div>
+</section>
+<section class="features">
+  <div class="feature"><div class="ico">✨</div><h3>{{ t('feat_ai') }}</h3><p>{{ t('feat_ai_d') }}</p></div>
+  <div class="feature"><div class="ico">🔁</div><h3>{{ t('feat_srs') }}</h3><p>{{ t('feat_srs_d') }}</p></div>
+  <div class="feature"><div class="ico">🏆</div><h3>{{ t('feat_game') }}</h3><p>{{ t('feat_game_d') }}</p></div>
+</section>
+{% endblock %}

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="panel narrow live-join">
+  <div class="big-ico">🎮</div>
+  {% if game %}
+    <h2>{{ game.deck.title }}</h2>
+    <div class="muted">{{ t('live_code') }}: <b dir="ltr">{{ game.code }}</b></div>
+    <form method="post" class="form">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <label>{{ t('live_your_name') }}
+        <input name="name" maxlength="30" required autofocus
+               value="{{ current_user.username if current_user.is_authenticated else '' }}"></label>
+      <button class="btn full big">{{ t('live_join') }}</button>
+    </form>
+  {% else %}
+    <h2>{{ t('live_title') }}</h2>
+    <form method="post" class="form">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <label>{{ t('live_enter_code') }}
+        <input name="code" class="code-input" inputmode="numeric" maxlength="6" dir="ltr" placeholder="000000" required autofocus></label>
+      <button class="btn full big">{{ t('live_join') }}</button>
+    </form>
+  {% endif %}
+</div>
+{% endblock %}

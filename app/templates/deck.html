@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}{{ deck.title }} · {{ t('app_name') }}{% endblock %}
+{% block content %}
+<div class="deck-head">
+  <div>
+    <h2 id="deck-title">{{ deck.title }}</h2>
+    {% if is_owner %}
+    <form method="post" action="{{ url_for('main.rename_deck', deck_id=deck.id) }}" class="inline-form" id="rename-form" hidden>
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <input name="title" value="{{ deck.title }}" required>
+      <button class="btn small">{{ t('save') }}</button>
+    </form>
+    {% endif %}
+    <div class="muted">{{ deck.cards|length }} {{ t('cards') }} · {{ deck.questions|length }} {{ t('questions') }}
+      {% if not is_owner %} · {{ t('by') }} {{ deck.owner.username }}{% endif %}</div>
+  </div>
+  <div class="actions">
+    {% if is_owner %}
+      <button class="btn ghost small" type="button" data-toggle="#rename-form">✏️ {{ t('rename') }}</button>
+      <form method="post" action="{{ url_for('main.toggle_public', deck_id=deck.id) }}">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <button class="btn ghost small">{{ t('make_private') if deck.is_public else t('make_public') }}</button>
+      </form>
+      <form method="post" action="{{ url_for('main.delete_deck', deck_id=deck.id) }}" data-confirm="{{ t('delete_deck_confirm') }}">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <button class="btn danger small">{{ t('delete') }}</button>
+      </form>
+    {% elif current_user.is_authenticated %}
+      <form method="post" action="{{ url_for('main.copy_deck', deck_id=deck.id) }}">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <button class="btn ghost small">{{ t('copy_deck') }}</button>
+      </form>
+    {% endif %}
+  </div>
+</div>
+
+<div class="modes">
+  <a class="mode" href="{{ url_for('main.study', deck_id=deck.id) }}">
+    <div class="ico">🧠</div><h3>{{ t('memorise') }}</h3>
+    {% if current_user.is_authenticated %}<span class="due-pill">{{ due }} {{ t('due_today') }}</span>{% endif %}
+  </a>
+  <a class="mode" href="{{ url_for('main.quiz', deck_id=deck.id) }}">
+    <div class="ico">🎯</div><h3>{{ t('quiz') }}</h3>
+    <span class="muted small">{{ deck.questions|length }} {{ t('questions') }}</span>
+  </a>
+  {% if current_user.is_authenticated and deck.questions %}
+  <form class="mode live-mode" method="post" action="{{ url_for('live.host', deck_id=deck.id) }}">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <div class="ico">🎮</div><h3>{{ t('live_title') }}</h3>
+    <label class="muted small">{{ t('seconds_per_q') }}
+      <select name="seconds"><option>10</option><option selected>20</option><option>30</option><option>45</option></select></label>
+    <button class="btn small">{{ t('live_host_btn') }}</button>
+  </form>
+  {% endif %}
+</div>
+
+<div class="row-between">
+  <h3>{{ t('browse') }}</h3>
+  {% if is_owner and deck.cards|length >= 2 %}
+  <form method="post" action="{{ url_for('main.rebuild_questions', deck_id=deck.id) }}">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <button class="btn ghost small">🔄 {{ t('rebuild_quiz') }}</button>
+  </form>
+  {% endif %}
+</div>
+<div class="card-list">
+  {% for c in deck.cards %}
+    <div class="card-row" id="card-{{ c.id }}">
+      <div class="card-view">
+        <div class="card-front">{{ c.front }}</div>
+        <div class="card-back">{{ c.back }}</div>
+        <div class="explain-box" hidden></div>
+      </div>
+      {% if is_owner %}
+      <form method="post" action="{{ url_for('main.edit_card', card_id=c.id) }}" class="card-edit" hidden>
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <textarea name="front" rows="2" required>{{ c.front }}</textarea>
+        <textarea name="back" rows="2" required>{{ c.back }}</textarea>
+        <div class="actions"><button class="btn small">{{ t('save') }}</button>
+          <button type="button" class="btn ghost small" data-edit-cancel>{{ t('cancel') }}</button></div>
+      </form>
+      {% endif %}
+      <div class="card-tools">
+        {% if current_user.is_authenticated %}
+        <button class="icon-btn" title="{{ t('explain') }}" data-explain-card="{{ c.id }}"
+                data-loading="{{ t('explaining') }}">🤖</button>
+        {% endif %}
+        {% if is_owner %}
+        <button class="icon-btn" title="{{ t('edit') }}" data-edit>✏️</button>
+        <form method="post" action="{{ url_for('main.delete_card', card_id=c.id) }}">
+          <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+          <button class="icon-btn danger-hover" title="{{ t('delete') }}">✕</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+  {% endfor %}
+</div>
+
+{% if is_owner %}
+<details class="panel">
+  <summary>+ {{ t('add_card') }}</summary>
+  <form method="post" action="{{ url_for('main.add_card', deck_id=deck.id) }}" class="form">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <label>{{ t('front') }}<textarea name="front" rows="2" required></textarea></label>
+    <label>{{ t('back') }}<textarea name="back" rows="2" required></textarea></label>
+    <button class="btn">{{ t('save') }}</button>
+  </form>
+</details>
+{% endif %}
+{% endblock %}

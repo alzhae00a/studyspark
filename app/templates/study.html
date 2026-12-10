@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="study">
+  <div class="row-between">
+    <a class="muted" href="{{ url_for('main.deck_view', deck_id=deck.id) }}">{{ '→' if dir == 'rtl' else '←' }} {{ deck.title }}</a>
+    <span class="muted"><b id="remaining">{{ cards|length }}</b> {{ t('remaining') }}</span>
+  </div>
+
+  <div id="study-area" {% if not cards %}hidden{% endif %}>
+    <div class="flashcard" id="flashcard">
+      <div class="fc-inner">
+        <div class="fc-face fc-front" id="fc-front"></div>
+        <div class="fc-face fc-back" id="fc-back"></div>
+      </div>
+    </div>
+    <button class="btn full big" id="show-btn">{{ t('show_answer') }} <kbd>Space</kbd></button>
+    <button class="btn ghost full" id="explain-btn" hidden data-loading="{{ t('explaining') }}">{{ t('explain') }}</button>
+    <div class="explain-box" id="study-explain" hidden></div>
+    <div class="grade-btns" id="grade-btns" hidden>
+      <button data-g="again" class="g-again">{{ t('again') }}<kbd>1</kbd></button>
+      <button data-g="hard" class="g-hard">{{ t('hard') }}<kbd>2</kbd></button>
+      <button data-g="good" class="g-good">{{ t('good') }}<kbd>3</kbd></button>
+      <button data-g="easy" class="g-easy">{{ t('easy') }}<kbd>4</kbd></button>
+    </div>
+  </div>
+
+  <div class="done" id="done" {% if cards %}hidden{% endif %}>
+    <h2>{{ t('session_done') }}</h2>
+    <a class="btn" href="{{ url_for('main.deck_view', deck_id=deck.id) }}">{{ t('back_to_deck') }}</a>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>initStudy({{ cards|tojson }});</script>
+{% endblock %}

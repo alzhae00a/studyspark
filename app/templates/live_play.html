@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="live" id="live-play">
+  <div class="me-bar"><b data-bind="me-name"></b> · <span data-bind="me-score">0</span> {{ t('points') }}</div>
+
+  <section data-view="lobby" hidden>
+    <div class="big-ico">⏳</div>
+    <h2 class="center">{{ t('live_waiting_host') }}</h2>
+    <div class="player-chips center" data-bind="player-chips"></div>
+  </section>
+
+  <section data-view="question" hidden>
+    <div class="row-between" style="margin-top:0">
+      <span class="muted" data-bind="qnum"></span>
+      <span class="timer" data-bind="timer"></span>
+    </div>
+    <div class="bar"><span data-bind="time-bar"></span></div>
+    <h2 class="q-text center" data-bind="qtext"></h2>
+    <div class="live-options" data-bind="options"></div>
+    <div class="live-status" data-bind="status"
+         data-answered="{{ t('live_answered') }}" data-late="{{ t('live_too_slow') }}"
+         data-correct="{{ t('correct') }}" data-wrong="{{ t('wrong') }}" data-rank="{{ t('live_rank') }}"></div>
+  </section>
+
+  <section data-view="finished" hidden>
+    <h2 class="center">🏆 {{ t('live_results') }}</h2>
+    <div class="podium" data-bind="podium"></div>
+    <div class="center"><span class="muted">{{ t('live_rank') }}:</span> <b class="big-rank" data-bind="final-rank"></b></div>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>initLive({{ game.code|tojson }}, false, {points: {{ t('points')|tojson }}});</script>
+{% endblock %}

@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="panel narrow">
+  <h2>{{ t('register') if mode == 'register' else t('login') }}</h2>
+  <form method="post" class="form">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <label>{{ t('username') if mode == 'register' else t('username_or_email') }}
+      <input name="username" required autocomplete="username"></label>
+    {% if mode == 'register' %}
+    <label>{{ t('email') }}<input name="email" type="email" required autocomplete="email"></label>
+    {% endif %}
+    <label>{{ t('password') }}<input name="password" type="password" required minlength="6"
+      autocomplete="{{ 'new-password' if mode == 'register' else 'current-password' }}"></label>
+    <button class="btn full">{{ t('register') if mode == 'register' else t('login') }}</button>
+  </form>
+  <p class="muted center">
+    {% if mode == 'register' %}{{ t('have_account') }} <a href="{{ url_for('main.login') }}">{{ t('login') }}</a>
+    {% else %}{{ t('no_account') }} <a href="{{ url_for('main.register') }}">{{ t('register') }}</a>{% endif %}
+  </p>
+</div>
+{% endblock %}

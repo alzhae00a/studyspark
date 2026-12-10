@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="live" id="live-host">
+  <!-- lobby -->
+  <section data-view="lobby" hidden>
+    <div class="lobby-code">
+      <div class="muted">{{ t('live_code') }}</div>
+      <div class="code" dir="ltr">{{ game.code }}</div>
+      <div class="muted small">{{ t('live_share') }}</div>
+      <div class="share-row">
+        <input readonly dir="ltr" value="{{ join_url }}" id="join-url">
+        <button class="btn ghost small" id="copy-link" data-done="{{ t('copied') }}">{{ t('live_copy') }}</button>
+      </div>
+    </div>
+    <h3>{{ t('live_players') }} (<span data-bind="player-count">0</span>)</h3>
+    <div class="player-chips" data-bind="player-chips"><span class="muted">{{ t('live_waiting_players') }}</span></div>
+    <button class="btn big full" data-action="next">{{ t('live_start') }}</button>
+  </section>
+
+  <!-- question / reveal -->
+  <section data-view="question" hidden>
+    <div class="row-between" style="margin-top:0">
+      <span class="muted"><span data-bind="qnum"></span></span>
+      <span class="timer" data-bind="timer"></span>
+      <span class="muted"><span data-bind="answered"></span> {{ t('live_answers_in') }}</span>
+    </div>
+    <div class="bar"><span data-bind="time-bar"></span></div>
+    <h2 class="q-text center" data-bind="qtext"></h2>
+    <div class="live-options host" data-bind="options"></div>
+    <div class="actions center" style="margin-top:20px">
+      <button class="btn big" data-action="next" data-label-question="{{ t('live_reveal') }}" data-label-reveal="{{ t('live_next') }}"></button>
+      <button class="btn ghost" data-action="end">{{ t('live_end') }}</button>
+    </div>
+    <div class="mini-board" data-bind="mini-board"></div>
+  </section>
+
+  <!-- finished -->
+  <section data-view="finished" hidden>
+    <h2 class="center">🏆 {{ t('live_results') }}</h2>
+    <div class="podium" data-bind="podium"></div>
+    <div class="actions center"><a class="btn" href="{{ url_for('main.deck_view', deck_id=game.deck_id) }}">{{ t('back_to_deck') }}</a></div>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>initLive({{ game.code|tojson }}, true, {points: {{ t('points')|tojson }}});</script>
+{% endblock %}

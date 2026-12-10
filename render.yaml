@@ -1,0 +1,22 @@
+# Render Blueprint: one-click free deploy (Render dashboard -> New -> Blueprint -> pick this repo)
+services:
+  - type: web
+    name: studyspark
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn "app:create_app()" --workers 2 --threads 4 --timeout 300
+    healthCheckPath: /healthz
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true          # Render creates a random secret
+      - key: AI_PROVIDER
+        value: gemini,groq
+      - key: AI_DAILY_LIMIT
+        value: "10"
+      - key: GEMINI_API_KEY
+        sync: false                  # you paste it in the dashboard; never stored in GitHub
+      - key: GROQ_API_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false                  # free Neon Postgres connection string

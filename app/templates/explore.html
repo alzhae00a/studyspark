@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="row-between">
+  <h2>{{ t('explore') }}</h2>
+  <form method="get" class="search"><input name="q" value="{{ q }}" placeholder="{{ t('search') }}"></form>
+</div>
+{% if not decks %}<div class="empty">{{ t('no_public') }}</div>{% endif %}
+<div class="grid">
+  {% for deck in decks %}
+    <a class="deck-card" href="{{ url_for('main.deck_view', deck_id=deck.id) }}">
+      <h4>{{ deck.title }}</h4>
+      <div class="muted small">{{ deck.cards|length }} {{ t('cards') }} · {{ t('by') }} {{ deck.owner.username }}</div>
+    </a>
+  {% endfor %}
+</div>
+{% endblock %}

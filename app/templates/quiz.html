@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="study">
+  <div class="row-between">
+    <a class="muted" href="{{ url_for('main.deck_view', deck_id=deck.id) }}">{{ '→' if dir == 'rtl' else '←' }} {{ deck.title }}</a>
+    <span class="muted" id="q-progress"></span>
+  </div>
+  {% if not questions %}
+    <div class="empty">{{ t('no_questions') }}</div>
+  {% else %}
+  <div class="bar"><span id="q-bar" style="width:0%"></span></div>
+  <div id="quiz-area">
+    <h2 class="q-text" id="q-text"></h2>
+    <div class="options" id="q-options"></div>
+    <div class="feedback" id="q-feedback" hidden></div>
+    <button class="btn ghost full" id="q-explain" hidden data-loading="{{ t('explaining') }}">{{ t('explain') }}</button>
+    <div class="explain-box" id="q-explain-box" hidden></div>
+    <button class="btn full big" id="q-next" hidden data-next="{{ t('next') }}" data-finish="{{ t('finish') }}"></button>
+  </div>
+  <div class="done" id="q-done" hidden>
+    <div class="muted">{{ t('your_score') }}</div>
+    <div class="score" id="q-score"></div>
+    <div class="xp-gain">+<span id="q-xp"></span> XP</div>
+    <div class="actions center">
+      <a class="btn" href="{{ url_for('main.quiz', deck_id=deck.id) }}">{{ t('retry') }}</a>
+      <a class="btn ghost" href="{{ url_for('main.deck_view', deck_id=deck.id) }}">{{ t('back_to_deck') }}</a>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+{% block scripts %}
+{% if questions %}
+<script>initQuiz({{ deck.id }}, {{ questions|tojson }}, {correct: {{ t('correct')|tojson }}, wrong: {{ t('wrong')|tojson }}});</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>🏆 {{ t('leaderboard') }}</h2>
+<table class="lb">
+  <thead><tr><th>{{ t('rank') }}</th><th>{{ t('username') }}</th><th>{{ t('level') }}</th><th>XP</th><th>🔥</th></tr></thead>
+  <tbody>
+  {% for u in users %}
+    <tr class="{{ 'me' if current_user.is_authenticated and u.id == current_user.id }}">
+      <td>{{ ['🥇','🥈','🥉'][loop.index0] if loop.index <= 3 else loop.index }}</td>
+      <td>{{ u.username }}</td>
+      <td>{{ level_for(u.xp) }}</td>
+      <td>{{ u.xp }}</td>
+      <td>{{ u.best_streak }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

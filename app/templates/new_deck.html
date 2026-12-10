@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="panel">
+  <div class="row-between" style="margin-top:0">
+    <h2>✨ {{ t('new_deck') }}</h2>
+    {% if ai_left is not none %}<span class="muted small">{{ t('ai_left') }} <b>{{ ai_left }}</b></span>{% endif %}
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button type="button" class="tab {{ 'active' if tab == 'text' }}" data-tab="text">{{ t('src_text') }}</button>
+    <button type="button" class="tab {{ 'active' if tab == 'youtube' }}" data-tab="youtube">{{ t('src_youtube') }}</button>
+    <button type="button" class="tab {{ 'active' if tab == 'import' }}" data-tab="import">{{ t('src_import') }}</button>
+  </div>
+
+  <form method="post" enctype="multipart/form-data" class="form" id="gen-form">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <input type="hidden" name="source" id="source" value="{{ tab }}">
+    <label>{{ t('title_optional') }}<input name="title" value="{{ form.get('title', '') }}"></label>
+
+    <div class="pane" data-pane="text" {% if tab != 'text' %}hidden{% endif %}>
+      <label>{{ t('paste_text') }}
+        <textarea name="text" rows="9">{{ form.get('text', '') }}</textarea></label>
+      <label class="file-drop">📄 {{ t('or_pdf') }}
+        <input type="file" name="pdf" accept="application/pdf"></label>
+    </div>
+
+    <div class="pane" data-pane="youtube" {% if tab != 'youtube' %}hidden{% endif %}>
+      <label>{{ t('youtube_url') }}
+        <input name="youtube_url" dir="ltr" placeholder="https://www.youtube.com/watch?v=..." value="{{ form.get('youtube_url', '') }}"></label>
+      <p class="muted small">{{ t('youtube_hint') }}</p>
+    </div>
+
+    <div class="pane" data-pane="import" {% if tab != 'import' %}hidden{% endif %}>
+      <label>{{ t('import_text') }}
+        <textarea name="import_text" rows="10" placeholder="Photosynthesis	التمثيل الضوئي&#10;Mitochondria - مصنع الطاقة في الخلية">{{ form.get('import_text', '') }}</textarea></label>
+      <p class="muted small">{{ t('import_hint') }}</p>
+    </div>
+
+    <div class="row ai-only" {% if tab == 'import' %}hidden{% endif %}>
+      <label>{{ t('num_cards') }} <span class="muted small">(≤ {{ card_limit }})</span>
+        <input type="number" name="n_cards" min="3" max="{{ card_limit }}" value="{{ form.get('n_cards', 15) }}"></label>
+      <label>{{ t('num_questions') }}<input type="number" name="n_questions" min="0" max="25" value="{{ form.get('n_questions', 8) }}"></label>
+      <label>{{ t('content_lang') }}
+        <select name="content_lang">
+          <option value="ar" {{ 'selected' if form.get('content_lang', lang) == 'ar' }}>{{ t('arabic') }}</option>
+          <option value="en" {{ 'selected' if form.get('content_lang', lang) == 'en' }}>{{ t('english') }}</option>
+        </select></label>
+    </div>
+    <button class="btn full big" id="gen-btn" data-loading="{{ t('generating') }}"
+            data-label-ai="{{ t('generate') }}" data-label-import="{{ t('import_btn') }}">
+      {{ t('import_btn') if tab == 'import' else t('generate') }}</button>
+  </form>
+</div>
+{% endblock %}
