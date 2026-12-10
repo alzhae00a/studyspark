@@ -16,6 +16,8 @@
   </div>
   <div class="actions">
     {% if is_owner %}
+      <button class="btn small" type="button" id="share-btn"
+              data-url="{{ url_for('main.share_deck', deck_id=deck.id) }}">{{ t('share') }}</button>
       <button class="btn ghost small" type="button" data-toggle="#rename-form">✏️ {{ t('rename') }}</button>
       <form method="post" action="{{ url_for('main.toggle_public', deck_id=deck.id) }}">
         <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
@@ -25,14 +27,47 @@
         <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
         <button class="btn danger small">{{ t('delete') }}</button>
       </form>
-    {% elif current_user.is_authenticated %}
+    {% else %}
+      {% if viewer_share_url %}
+      <button class="btn small" type="button" id="share-btn" data-link="{{ viewer_share_url }}">{{ t('share') }}</button>
+      {% endif %}
+      {% if current_user.is_authenticated %}
       <form method="post" action="{{ url_for('main.copy_deck', deck_id=deck.id) }}">
         <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
         <button class="btn ghost small">{{ t('copy_deck') }}</button>
       </form>
+      {% endif %}
     {% endif %}
   </div>
 </div>
+
+<div class="panel share-panel" id="share-panel" hidden>
+  <div class="row-between" style="margin-top:0">
+    <h3 style="margin:0">🔗 {{ t('share_title') }}</h3>
+    <button class="icon-btn" type="button" data-toggle="#share-panel">✕</button>
+  </div>
+  <p class="muted small">{{ t('share_hint') }}</p>
+  <div class="share-row">
+    <input readonly dir="ltr" id="share-link">
+    <button class="btn small" type="button" id="share-copy" data-done="{{ t('copied') }}">{{ t('live_copy') }}</button>
+  </div>
+  <div class="actions" style="margin-top:12px">
+    <a class="btn ghost small wa" id="share-wa" target="_blank" rel="noopener"
+       data-msg="{{ t('share_msg') }} {{ deck.title }}">🟢 {{ t('share_whatsapp') }}</a>
+    <button class="btn ghost small" type="button" id="share-native" hidden data-title="{{ deck.title }}">📤 {{ t('share_more') }}</button>
+    {% if is_owner %}
+    <form method="post" action="{{ url_for('main.revoke_share', deck_id=deck.id) }}" data-confirm="{{ t('share_revoke_confirm') }}">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <button class="btn danger small">{{ t('share_revoke') }}</button>
+    </form>
+    {% endif %}
+  </div>
+  {% if is_owner and not deck.is_public %}<p class="muted small" style="margin-bottom:0">{{ t('share_public_note') }}</p>{% endif %}
+</div>
+
+{% if not current_user.is_authenticated %}
+<div class="flash">🔒 {{ t('login_to_study') }} — <a href="{{ url_for('main.login', next=request.path) }}">{{ t('login') }}</a> · <a href="{{ url_for('main.register') }}">{{ t('register') }}</a></div>
+{% endif %}
 
 <div class="modes">
   <a class="mode" href="{{ url_for('main.study', deck_id=deck.id) }}">

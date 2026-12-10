@@ -99,6 +99,36 @@ document.querySelectorAll('[data-explain-card]').forEach(b => b.addEventListener
   explain(b, box, { card_id: b.dataset.explainCard });
 }));
 
+// share a deck: owner gets/creates the private link; others share the link they have
+const shareBtn = document.getElementById('share-btn');
+if (shareBtn) shareBtn.addEventListener('click', async () => {
+  const panel = document.getElementById('share-panel');
+  let link = shareBtn.dataset.link;
+  if (!link) {
+    shareBtn.disabled = true;
+    try { link = (await postJSON(shareBtn.dataset.url, {})).url; shareBtn.dataset.link = link; }
+    catch (e) { alert(e.message); shareBtn.disabled = false; return; }
+    shareBtn.disabled = false;
+  }
+  document.getElementById('share-link').value = link;
+  const wa = document.getElementById('share-wa');
+  wa.href = 'https://wa.me/?text=' + encodeURIComponent(wa.dataset.msg + '\n' + link);
+  const nat = document.getElementById('share-native');
+  if (navigator.share) {
+    nat.hidden = false;
+    nat.onclick = () => navigator.share({ title: nat.dataset.title, url: link }).catch(() => {});
+  }
+  panel.hidden = false;
+  panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+});
+const shareCopy = document.getElementById('share-copy');
+if (shareCopy) shareCopy.addEventListener('click', () => {
+  const input = document.getElementById('share-link');
+  (navigator.clipboard ? navigator.clipboard.writeText(input.value) : Promise.reject())
+    .catch(() => { input.select(); document.execCommand('copy'); });
+  shareCopy.textContent = shareCopy.dataset.done;
+});
+
 // ---------------- Memorise ----------------
 function initStudy(cards) {
   const queue = [...cards];

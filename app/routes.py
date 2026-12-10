@@ -1,5 +1,6 @@
 import json
 import os
+import secrets
 from datetime import date, datetime, timedelta
 
 from flask import (Blueprint, render_template, request, redirect, url_for, flash,
@@ -18,12 +19,21 @@ def t(key):
     return translate(key, session.get("lang", "ar"))
 
 
+def can_view(deck):
+    """Public decks, your own decks, and decks opened through a valid share link."""
+    if deck.is_public:
+        return True
+    if current_user.is_authenticated and deck.user_id == current_user.id:
+        return True
+    return bool(deck.share_token) and deck.share_token in session.get("shared", [])
+
+
 def get_deck_or_404(deck_id, must_own=False):
     deck = db.session.get(Deck, deck_id) or abort(404)
     is_owner = current_user.is_authenticated and deck.user_id == current_user.id
     if must_own and not is_owner:
         abort(403)
-    if not deck.is_public and not is_owner:
+    if not can_view(deck):
         abort(403)
     return deck
 
@@ -222,7 +232,14 @@ def deck_view(deck_id):
     deck = get_deck_or_404(deck_id)
     is_owner = current_user.is_authenticated and deck.user_id == current_user.id
     due = due_count(current_user.id, deck) if current_user.is_authenticated else 0
-    return render_template("deck.html", deck=deck, is_owner=is_owner, due=due)
+    # link a non-owner can pass on: the public page, or the share link they came in with
+    viewer_share_url = None
+    if not is_owner:
+        if deck.is_public:
+            viewer_share_url = url_for("main.deck_view", deck_id=deck.id, _external=True)
+        elif deck.share_token:
+            viewer_share_url = url_for("main.open_shared", token=deck.share_token, _external=True)
+    return render_template("deck.html", deck=deck, is_owner=is_owner, due=due, viewer_share_url=viewer_share_url)
 
 
 @bp.route("/decks/<int:deck_id>/cards", methods=["POST"])
@@ -307,6 +324,39 @@ def toggle_public(deck_id):
     return redirect(url_for("main.deck_view", deck_id=deck.id))
 
 
+@bp.route("/decks/<int:deck_id>/share", methods=["POST"])
+@login_required
+def share_deck(deck_id):
+    """Create (or return) the deck's private share link."""
+    deck = get_deck_or_404(deck_id, must_own=True)
+    if not deck.share_token:
+        deck.share_token = secrets.token_urlsafe(12)
+        db.session.commit()
+    return jsonify(url=url_for("main.open_shared", token=deck.share_token, _external=True))
+
+
+@bp.route("/decks/<int:deck_id>/share/revoke", methods=["POST"])
+@login_required
+def revoke_share(deck_id):
+    deck = get_deck_or_404(deck_id, must_own=True)
+    deck.share_token = None
+    db.session.commit()
+    flash(t("share_revoked"), "success")
+    return redirect(url_for("main.deck_view", deck_id=deck.id))
+
+
+@bp.route("/s/<token>")
+def open_shared(token):
+    deck = Deck.query.filter_by(share_token=token).first()
+    if not deck:
+        flash(t("share_invalid"), "error")
+        return redirect(url_for("main.index"))
+    shared = session.get("shared", [])
+    if token not in shared:
+        session["shared"] = (shared + [token])[-50:]
+    return redirect(url_for("main.deck_view", deck_id=deck.id))
+
+
 @bp.route("/decks/<int:deck_id>/copy", methods=["POST"])
 @login_required
 def copy_deck(deck_id):
@@ -364,7 +414,7 @@ def api_review():
     button = data.get("button")
     if button not in srs.GRADES:
         abort(400)
-    if not card.deck.is_public and card.deck.user_id != current_user.id:
+    if not can_view(card.deck):
         abort(403)
     review = Review.query.filter_by(user_id=current_user.id, card_id=card.id).first()
     if not review:
@@ -439,7 +489,7 @@ def api_explain():
         deck, question, correct = c.deck, c.front, c.back
     else:
         abort(400)
-    if not deck.is_public and deck.user_id != current_user.id:
+    if not can_view(deck):
         abort(403)
     if not use_ai(current_user):
         db.session.rollback()

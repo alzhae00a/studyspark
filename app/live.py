@@ -98,7 +98,8 @@ def join_page():
 @login_required
 def host(deck_id):
     deck = db.session.get(Deck, deck_id) or abort(404)
-    if not deck.is_public and deck.user_id != current_user.id:
+    from .routes import can_view
+    if not can_view(deck):
         abort(403)
     qids = [q.id for q in deck.questions]
     if not qids:

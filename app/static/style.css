@@ -13,6 +13,7 @@
   --shadow: 0 6px 24px rgba(60, 40, 160, .08);
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html[dir="rtl"] body { font-family: "Tajawal", system-ui, sans-serif; }
 body {
   margin: 0; background: var(--bg); color: var(--ink);
@@ -217,3 +218,9 @@ details[open] summary { margin-bottom: 14px; }
   .live-options { grid-template-columns: 1fr; }
   .card-view { grid-template-columns: 1fr; }
 }
+
+/* share panel */
+.share-panel { border: 2px solid var(--primary-2); }
+.share-panel .share-row { margin: 0; max-width: none; }
+.share-row .btn { white-space: nowrap; }
+.wa { color: #128c4b; }

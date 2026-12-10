@@ -42,6 +42,7 @@ class Deck(db.Model):
     description = db.Column(db.Text, default="")
     language = db.Column(db.String(5), default="ar")
     is_public = db.Column(db.Boolean, default=False)
+    share_token = db.Column(db.String(32), nullable=True, index=True)  # private "anyone with the link" sharing
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
     cards = db.relationship("Card", backref="deck", lazy=True, cascade="all, delete-orphan")
